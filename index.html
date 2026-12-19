@@ -5,7 +5,7 @@
 <title>تقرير صيانة المحول</title>
 <meta name="claude:search" content="تطبيق للفنيين لعمل تقارير صور قبل وبعد صيانة محولات الكهرباء. يحفظ التقارير والصور على التليفون ويكمل لاحقا، ويعرض صورة قبل شفافة فوق الكاميرا لتصوير بعد من نفس الزاوية، وينتج صورة جاهزة للمشاركة.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#f0520f"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="صيانة المحولات">
+<link rel="manifest" href="manifest.webmanifest"><meta name="author" content="المهندس يحيى زكريا رجال"><meta name="theme-color" content="#f0520f"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="صيانة المحولات">
 <style>
 :root{--bg:#f3f3f3;--card:#fff;--tx:#1c1c1c;--mut:#666;--or:#f0520f;--bd:#d9d9d9;--inp:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1b;--card:#262626;--tx:#f0f0f0;--mut:#aaa;--bd:#444;--inp:#1f1f1f}}
@@ -50,6 +50,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px;cur
 .cbar{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
 .cbar .sec{width:auto;padding:10px 14px}
 #shot{width:72px;height:72px;border-radius:50%;background:#fff;border:6px solid var(--or);padding:0}
+.cr{text-align:center;color:var(--mut);font-size:13px;line-height:1.7;margin:26px 0 12px;padding-top:12px;border-top:1px solid var(--bd)}
 </style>
 </head>
 <body>
@@ -90,6 +91,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px;cur
   <button class="main" id="save">إنشاء الصور للمشاركة</button>
   <div id="out" class="out" style="margin-top:16px"></div>
 </div>
+<footer class="cr">إعداد وتطوير: المهندس <b>يحيى زكريا رجال</b><br>هندسة كهرباء السنبلاوين – قطاع جنوب الدقهلية<br>© جميع الحقوق محفوظة</footer>
 </div>
 
 <div id="cam" class="hide">
@@ -206,7 +208,7 @@ async function makeZip(files){
   return new Blob([...parts,...cen,end.buffer],{type:'application/zip'});
 }
 
-function newPage(){return{id:uid(),before:null,after:null,text:''}}
+function newPage(){return{id:uid(),before:null,after:null,noAfter:'',text:''}}
 $('newR').onclick=()=>{
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   const r={id:uid(),created:Date.now(),name:'',kv:'',ty:'',title:'',titleEdited:false,pages:[newPage()],updated:Date.now()};
@@ -232,15 +234,23 @@ $('ty').onchange=e=>{R.ty=e.target.value;autoTitle();persist()};
 $('ti').oninput=e=>{R.title=e.target.value;R.titleEdited=e.target.value.trim()!=='';persist()};
 
 /* ===== الصفحات ===== */
+function badge(p){
+  if(p.before&&p.after)return['مكتملة','ok'];
+  if((p.noAfter||'').trim())return['بدون صورة بعد: '+p.noAfter.trim().slice(0,22),'ok'];
+  return[p.before?'في انتظار صورة بعد':'في انتظار صورة قبل',''];
+}
 function renderPages(){const h=$('pages');h.innerHTML='';R.pages.forEach((p,i)=>h.appendChild(buildCard(p,i)))}
 function replaceCard(p){const i=R.pages.indexOf(p);const old=$('pages').children[i];old.replaceWith(buildCard(p,i))}
 function buildCard(p,i){
   const c=document.createElement('div');c.className='card';
-  const ok=p.before&&p.after;
-  c.innerHTML='<div class="ph-h"><b>صفحة '+AR(i+1)+'</b><span class="badge '+(ok?'ok':'')+'">'+
-    (ok?'مكتملة':(p.before?'في انتظار صورة بعد':'في انتظار صورة قبل'))+'</span><button class="del">حذف</button></div>'+
+  const [bt,bc]=badge(p);
+  c.innerHTML='<div class="ph-h"><b>صفحة '+AR(i+1)+'</b><span class="badge '+bc+'">'+bt+'</span><button class="del">حذف</button></div>'+
     '<div class="row" style="margin-top:8px"><div class="bx"></div><div class="ax"></div></div>'+
+    '<label>لو ما تمش التلافي (مفيش صورة بعد)</label><div class="row"><input class="na" placeholder="اكتب السبب، مثال: تعذر التلافي"><button class="sec chip" style="flex:none;width:auto;padding:8px 12px">تعذر التلافي</button></div><div class="hint">هتظهر الملحوظة مكان صورة «بعد» في الصورة النهائية.</div>'+
     '<label>الأعمال التي تمت</label><textarea placeholder="مثال: تم تنظيف المحول وإعادة تربيط وش المحول"></textarea>';
+  const na=c.querySelector('.na');na.value=p.noAfter||'';
+  const upd=()=>{p.noAfter=na.value;const [t,k]=badge(p),b=c.querySelector('.badge');b.textContent=t;b.className='badge '+k;persist()};
+  na.oninput=upd;c.querySelector('.chip').onclick=()=>{na.value='تعذر التلافي';upd()};
   const ta=c.querySelector('textarea');ta.value=p.text;ta.oninput=()=>{p.text=ta.value;persist()};
   c.querySelector('.del').onclick=()=>{
     if((p.before||p.after||p.text)&&!confirm('حذف هذه الصفحة بصورها؟'))return;
@@ -330,13 +340,19 @@ async function render(title,p){
   [['قبل',BX,bi],['بعد',AX,ai]].forEach(([lab,x,img])=>{
     ctx.fillStyle='#fff';ctx.fillRect(x+(PW-380)/2,211,380,84);
     ctx.fillStyle=OR;ctx.font='700 50px Cairo, Tahoma, Arial';ctx.fillText(lab,x+PW/2,255);
-    if(img)cover(ctx,img,x,PY,PW,PH);else{ctx.fillStyle='#cfcfcf';ctx.fillRect(x,PY,PW,PH)}
+    if(img)cover(ctx,img,x,PY,PW,PH);
+    else{ctx.fillStyle='#d9d9d9';ctx.fillRect(x,PY,PW,PH);
+      const nt=(p.noAfter||'').trim();
+      if(nt){let f=56,ls;do{ctx.font='700 '+f+'px Cairo, Tahoma, Arial';ls=wrap(ctx,nt,PW-80);f-=4}while(ls.length>4&&f>28);
+        ctx.fillStyle='#b00020';const lh=f*1.5,y0=PY+PH/2-((ls.length-1)*lh)/2;ls.forEach((l,j)=>ctx.fillText(l,x+PW/2,y0+j*lh));}}
   });
   const txt=(p.text||'').trim();
   if(txt){let fs=40,lines;
     do{ctx.font='700 '+fs+'px Cairo, Tahoma, Arial';lines=wrap(ctx,txt,1500);fs-=2}while(lines.length>2&&fs>24);
     ctx.fillStyle='#111';const lh=fs*1.45,y0=950-((lines.length-1)*lh)/2;
     lines.forEach((l,i)=>ctx.fillText(l,960,y0+i*lh));}
+  ctx.save();ctx.font='400 15px Tahoma, Arial';ctx.fillStyle='rgba(0,0,0,0.26)';ctx.textAlign='center';
+  ctx.fillText('تم إعداد هذا التقرير ببرنامج من إعداد وتطوير المهندس يحيى زكريا رجال',960,1058);ctx.restore();
   return new Promise(r=>cv.toBlob(b=>r(b),'image/jpeg',0.92));
 }
 
@@ -352,8 +368,8 @@ $('save').onclick=async()=>{
   if(!title){alert('اكتب العنوان أولاً');$('ti').focus();return}
   const use=R.pages.filter(p=>p.before||p.after||p.text.trim());
   if(!use.length){alert('أضف صورة أو بيانات في صفحة واحدة على الأقل');return}
-  const miss=use.filter(p=>!p.after).length;
-  if(miss&&!confirm('فيه '+AR(miss)+' صفحة لسه ما فيهاش صورة «بعد». نكمل وننشئ الصور؟'))return;
+  const miss=use.filter(p=>!p.after&&!(p.noAfter||'').trim()).length;
+  if(miss&&!confirm('فيه '+AR(miss)+' صفحة ما فيهاش صورة «بعد» ولا ملحوظة. نكمل وننشئ الصور؟'))return;
   $('save').disabled=true;$('save').textContent='جاري الإنشاء...';
   results=[];
   for(let i=0;i<use.length;i++){
